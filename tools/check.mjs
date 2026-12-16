@@ -3,6 +3,9 @@ import { writeFileSync } from 'node:fs';
 import { demoCall, demoReset, DEMO_ID } from '../js/demo.js';
 import { parseTargets, targetsToText, matchTargets, duplicateIds, summarize, cleanQuestion, splitOther } from '../js/model.js';
 import { joinAddress, splitAddress, addressText, addressProblem, fromPostcode } from '../js/address.js';
+import { buildMaterial, maskText, reportBlocks, resolveReport, unknownNumbers } from '../js/report.js';
+import { makeDocx } from '../js/docx.js';
+import { SAMPLE } from '../js/ai.js';
 import { buildSheets, buildWorkbook, fileName } from '../js/export.js';
 
 let pass = 0;
@@ -102,6 +105,33 @@ const bytes = buildWorkbook(d.survey, d.responses);
 ok('엑셀 바이트', bytes instanceof Uint8Array && bytes.length > 2000 && bytes[0] === 0x50 && bytes[1] === 0x4b, bytes.length);
 ok('파일 이름', /^설문결과_2027년_상반기_사내_교육_수요_조사_\d{8}\.xlsx$/.test(fileName(d.survey)), fileName(d.survey));
 if (process.argv[2]) writeFileSync(process.argv[2], bytes);
+
+// AI 보고서
+demoReset();
+d = await demoCall('admin_detail', { p_id: DEMO_ID });
+let mat = buildMaterial(d.survey, d.responses);
+ok('AI 자료에 이름이 없음', mat.usable && !d.responses.some((x) => mat.text.includes(x.name)) && !d.survey.targets.some((x) => mat.text.includes(x.name)), mat.text);
+ok('AI 자료에 주소가 없음', !mat.text.includes('세종대로') && !mat.text.includes('04524'));
+ok('AI 자료 숫자', mat.text.includes('응답: 9명 (대상 12명, 응답률 66.7%)') && mat.text.includes('AI·디지털: 3명 (33.3%)') && mat.text.includes('평균 3.78점'), mat.text);
+ok('글 답 번호', mat.texts.size === 5 && mat.texts.get(1).q === 1 && mat.texts.get(2).q === 5, [...mat.texts]);
+ok('작은 소속은 싣지 않음', !mat.text.includes('소속별\n') && !mat.text.includes('개발팀'));
+ok('연락처 가림', maskText('김하늘 010-1234-5678, a.b@ds.co.kr 900101-1234567 110-123-456789 2027-01-12', ['김하늘']) === '[이름] [전화번호], [이메일] [주민번호] [번호] 2027-01-12', maskText('김하늘 010-1234-5678, a.b@ds.co.kr 900101-1234567 110-123-456789 2027-01-12', ['김하늘']));
+const many = Array.from({ length: 900 }, (_, i) => ({ id: i, name: '', dept: i % 3 ? '가팀' : '나팀', answers: { a: `의견 ${i}`, b: (i % 5) + 1 } }));
+const big = buildMaterial({ title: 't', identity: 'anonymous', ask_dept: true, questions: [{ id: 'a', type: 'long', title: '의견' }, { id: 'b', type: 'scale', title: '점수', max: 5 }] }, many);
+ok('글 답이 많으면 고르게 줄이고 알림', big.texts.size === 400 && big.notes.some((n) => n.includes('900건')) && [...big.texts.values()].some((x) => x.text === '의견 897'), big.notes);
+ok('소속별 집계', big.text.includes('가팀 600명: 평균 3점') && big.text.includes('나팀 300명: 평균 3점'));
+ok('주소만 받는 설문은 분석 안 함', buildMaterial({ title: 't', identity: 'named', questions: [{ id: 'a', type: 'address', title: '주소' }] }, [{ id: 1, name: '가나다', dept: '', answers: { a: addr } }]).usable === false);
+const rep = resolveReport(SAMPLE, d.survey, mat, '');
+ok('견본 숫자는 모두 자료에 있음', rep.unknown.length === 0, rep.unknown);
+ok('주제 건수와 인용은 실제 답에서', rep.themes.length === 3 && rep.themes.find((t) => t.title === '교육 운영 방식 개선').count === 3 && rep.themes[1].quotes[0].includes('실습 시간'), rep.themes);
+ok('없는 숫자 찾기', unknownNumbers(['70%가 찬성, 9명 응답, 1,200건'], mat.text).join() === '70%,1,200건', unknownNumbers(['70%가 찬성, 9명 응답, 1,200건'], mat.text));
+const odd = resolveReport({ headline: 5, key_points: 'x', themes: [{ question_number: 1, title: 'a', answer_ids: [2, 999] }], findings: [null, { title: 't', detail: '', question_numbers: [1, 77] }], actions: [{ title: 'z', reason: '', priority: '?' }] }, d.survey, mat);
+ok('엉뚱한 AI 답도 버팀', odd.themes.length === 0 && odd.findings.length === 1 && odd.findings[0].questions.join() === '1' && odd.actions[0].priority === '보통', odd);
+const blocks = reportBlocks(rep, '2026-12-16 11:00');
+ok('문서 조각', blocks.filter((b) => b.t === 'h').map((b) => `${b.no}${b.text}`).join('|') === '1.조사 개요|2.결론|3.주요 결과|4.글로 받은 의견|5.제안|6.유의할 점|붙임.문항별 집계', blocks.filter((b) => b.t === 'h'));
+const docx = makeDocx(blocks, blocks[0].text);
+ok('워드 바이트', docx[0] === 0x50 && docx[1] === 0x4b && docx.length > 5000);
+if (process.argv[3]) writeFileSync(process.argv[3], docx);
 
 console.log(`${pass} 통과, ${failCount} 실패`);
 process.exit(failCount ? 1 : 0);

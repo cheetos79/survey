@@ -6,6 +6,7 @@ import {
   matchTargets, duplicateIds, summarize, percent,
 } from './model.js';
 import { buildWorkbook, fileName } from './export.js';
+import { reportTab } from './report-view.js';
 
 const root = document.getElementById('app');
 const nav = document.getElementById('nav');
@@ -627,12 +628,12 @@ function renderResult(survey, responses, reload) {
   linkInput.addEventListener('focus', () => linkInput.select());
 
   const body = h('div', { class: 'tab-body' });
-  const tabs = [['summary', '문항별 집계'], ['responses', `응답 목록 ${responses.length}`], ['missing', match ? `미응답자 ${match.missing.length}` : '미응답자']];
+  const tabs = [['summary', '문항별 집계'], ['responses', `응답 목록 ${responses.length}`], ['missing', match ? `미응답자 ${match.missing.length}` : '미응답자'], ['ai', 'AI 보고서']];
   const tabBar = h('div', { class: 'tabs', role: 'tablist' });
   const show = (name) => {
     resultTab = name;
     for (const el of tabBar.children) el.setAttribute('aria-selected', String(el.dataset.tab === name));
-    clear(body).append(name === 'responses' ? responsesTab(survey, responses, reload) : name === 'missing' ? missingTab(survey, responses) : summaryTab(survey, responses));
+    clear(body).append(name === 'responses' ? responsesTab(survey, responses, reload) : name === 'missing' ? missingTab(survey, responses) : name === 'ai' ? reportTab(survey, responses, { api, getPw: () => pw }) : summaryTab(survey, responses));
   };
   for (const [name, label] of tabs) {
     const tab = h('button', { type: 'button', class: 'tab', role: 'tab' }, label);

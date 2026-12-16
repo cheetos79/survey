@@ -327,6 +327,30 @@ input[type="radio"], input[type="checkbox"] { width: 19px; height: 19px; margin:
 .table .num { text-align: right; min-width: 0; color: var(--sub); font-variant-numeric: tabular-nums; }
 .nowrap { white-space: nowrap; }
 
+/* AI 보고서 */
+.ai details summary { cursor: pointer; color: var(--sub); font-size: 0.9rem; font-weight: 600; }
+.material { margin: 10px 0 0; padding: 14px; max-height: 360px; overflow: auto; background: #f7f9fb; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 0.875rem; white-space: pre-wrap; }
+.steps { margin: 8px 0 0; padding-left: 20px; }
+.steps code { background: #fff; border: 1px solid #f1d9a8; border-radius: 5px; padding: 1px 6px; }
+.report-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 20px 0 12px; }
+.report-bar .grow { flex: 1 1 0; }
+.report { padding: 36px 40px; }
+.report > * + * { margin-top: 8px; }
+.report .r-title { text-align: center; font-size: 1.375rem; margin-bottom: 8px; }
+.report h3 { font-size: 1.0625rem; margin-top: 26px; display: flex; gap: 8px; }
+.r-no { flex: none; }
+.r-lead { font-weight: 700; padding-left: 22px; }
+.r-p { display: flex; gap: 8px; padding-left: 22px; }
+.r-p.l2 { padding-left: 46px; color: #344054; }
+.r-p.bold { font-weight: 600; margin-top: 12px; }
+.r-caption { font-weight: 600; font-size: 0.9375rem; margin-top: 16px; }
+.r-table { overflow-x: auto; }
+.r-table table { width: 100%; min-width: 440px; border-collapse: collapse; table-layout: fixed; font-size: 0.9rem; }
+.r-table th, .r-table td { border: 1px solid var(--line-strong); padding: 8px 10px; text-align: left; vertical-align: middle; }
+.r-table th { background: #f2f4f7; text-align: center; }
+.r-table .mid { text-align: center; }
+.r-note { margin-top: 24px; }
+
 /* 확인 창, 알림 */
 .dialog { border: 0; border-radius: 14px; padding: 24px; max-width: 420px; width: calc(100% - 40px); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25); color: var(--ink); }
 .dialog::backdrop { background: rgba(16, 24, 40, 0.45); }
@@ -364,6 +388,9 @@ input[type="radio"], input[type="checkbox"] { width: 19px; height: 19px; margin:
   .row-actions .btn, .head-actions .btn { flex: 1 1 auto; }
   .topbar-in { flex-wrap: wrap; gap: 6px; padding-top: 10px; padding-bottom: 8px; }
   .nav { margin-left: 0; }
+  .report { padding: 22px 16px; }
+  .r-lead, .r-p { padding-left: 0; }
+  .r-p.l2 { padding-left: 22px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

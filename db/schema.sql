@@ -336,6 +336,81 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- AI 보고서(2026-12-16, migration 이름 survey_reports)
+create table app.reports (
+  id bigint generated always as identity primary key,
+  survey_id text not null references app.surveys(id) on delete cascade,
+  model text not null default '',
+  content jsonb not null,
+  created_at timestamptz not null default now()
+);
+create index reports_survey_time on app.reports (survey_id, created_at desc);
+
+-- AI 를 부른 때. 하루 횟수를 막는 데만 쓴다.
+create table app.report_runs (
+  at timestamptz not null default now()
+);
+
+alter table app.reports enable row level security;
+alter table app.report_runs enable row level security;
+
+-- AI 분석을 시작해도 되는지: 비밀번호, 설문, 하루 30번 한도를 본다. 서버 기능 survey-report 가 부른다.
+create or replace function public.admin_report_begin(p_pw text, p_id text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_err text := app.admin_gate(p_pw);
+  v_runs int;
+begin
+  if v_err is not null then return app.fail(v_err); end if;
+  if not exists (select 1 from app.surveys where id = p_id) then return app.fail('not_found'); end if;
+  delete from app.report_runs where at < now() - interval '2 days';
+  select count(*) into v_runs from app.report_runs where at > now() - interval '1 day';
+  if v_runs >= 30 then return app.fail('report_limit'); end if;
+  insert into app.report_runs default values;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.admin_report_save(p_pw text, p_id text, p_model text, p_content jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_err text := app.admin_gate(p_pw);
+  v_row app.reports;
+begin
+  if v_err is not null then return app.fail(v_err); end if;
+  if p_content is null or jsonb_typeof(p_content) <> 'object' or length(p_content::text) > 300000 then
+    return app.fail('bad_request');
+  end if;
+  if not exists (select 1 from app.surveys where id = p_id) then return app.fail('not_found'); end if;
+  insert into app.reports (survey_id, model, content) values (p_id, left(coalesce(p_model, ''), 100), p_content)
+  returning * into v_row;
+  return jsonb_build_object('ok', true, 'id', v_row.id, 'created_at', v_row.created_at);
+end $$;
+
+create or replace function public.admin_reports(p_pw text, p_id text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_err text := app.admin_gate(p_pw);
+  v_rows jsonb;
+begin
+  if v_err is not null then return app.fail(v_err); end if;
+  select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'model', r.model, 'content', r.content,
+      'created_at', r.created_at) order by r.created_at desc, r.id desc), '[]'::jsonb)
+    into v_rows
+    from (select * from app.reports where survey_id = p_id order by created_at desc, id desc limit 20) r;
+  return jsonb_build_object('ok', true, 'reports', v_rows);
+end $$;
+
+create or replace function public.admin_report_delete(p_pw text, p_report_id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_err text := app.admin_gate(p_pw);
+begin
+  if v_err is not null then return app.fail(v_err); end if;
+  delete from app.reports where id = p_report_id;
+  if not found then return app.fail('not_found'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
 -- 바깥에서 부를 수 있는 것은 위 public 함수뿐이다.
 revoke all on all functions in schema app from public, anon, authenticated;
 revoke all on all tables in schema app from public, anon, authenticated;

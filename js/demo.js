@@ -219,6 +219,28 @@ const handlers = {
     return { ok: true };
   },
 
+  admin_reports({ p_id }) {
+    const db = load();
+    return { ok: true, reports: (db.reports || []).filter((r) => r.survey_id === p_id) };
+  },
+
+  admin_report_save({ p_id, p_model, p_content }) {
+    const db = load();
+    const at = new Date().toISOString();
+    const id = (db.nextReportId || 1);
+    db.nextReportId = id + 1;
+    db.reports = [{ id, survey_id: p_id, model: p_model, content: copy(p_content), created_at: at }, ...(db.reports || [])];
+    save();
+    return { ok: true, id, created_at: at };
+  },
+
+  admin_report_delete({ p_report_id }) {
+    const db = load();
+    db.reports = (db.reports || []).filter((r) => r.id !== p_report_id);
+    save();
+    return { ok: true };
+  },
+
   admin_delete_response({ p_response_id }) {
     const db = load();
     const before = db.responses.length;
