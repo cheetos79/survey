@@ -165,7 +165,7 @@ export function resolveReport(raw, survey, material, focus = '') {
         title: str(t?.title, 120),
         summary: str(t?.summary),
         count: ids.length,
-        quotes: ids.slice(0, 2).map((id) => str(material.texts.get(id).text, 160)),
+        quotes: [...new Set(ids.map((id) => str(material.texts.get(id).text, 160)))].slice(0, 2), // 같은 문장은 한 번만
       };
     }).filter((t) => t.count && t.title).sort((a, b) => a.question - b.question || b.count - a.count),
     group_notes: strings(raw?.group_notes, 6),
