@@ -6,6 +6,8 @@ import { joinAddress, splitAddress, addressText, addressProblem, fromPostcode } 
 import { buildMaterial, maskText, reportBlocks, resolveReport, unknownNumbers } from '../js/report.js';
 import { makeDocx } from '../js/docx.js';
 import { SAMPLE } from '../js/ai.js';
+import { crosstab, deptGroups } from '../js/depts.js';
+import { deadlineBadge } from '../js/ui.js';
 import { buildAllSheets, buildAllWorkbook, allFileName, sheetName } from '../js/export-all.js';
 import { buildSheets, buildWorkbook, fileName } from '../js/export.js';
 
@@ -80,7 +82,7 @@ ok('마감 설문은 문항을 주지 않음', r.ok && r.survey.state === 'close
 r = await demoCall('admin_delete_response', { p_response_id: d.responses[0].id });
 ok('응답 지우기', r.ok);
 r = await demoCall('admin_delete_survey', { p_id: anonId });
-ok('설문 지우기', r.ok && (await demoCall('admin_list', {})).surveys.length === 1);
+ok('설문 지우기', r.ok && (await demoCall('admin_list', {})).surveys.length === 2);
 
 // 주소
 const addr = joinAddress({ zip: '04524', base: ' 서울 중구 세종대로 110 ', detail: '3층\n안내' });
@@ -137,6 +139,18 @@ const docx = makeDocx(blocks, blocks[0].text);
 ok('워드 바이트', docx[0] === 0x50 && docx[1] === 0x4b && docx.length > 5000);
 if (process.argv[3]) writeFileSync(process.argv[3], docx);
 
+// 소속별 비교
+const people2 = [['인사팀', 5, ['월']], ['인사 팀', 4, ['월', '화']], ['인사팀', 3, []], ['개발팀', 1, ['화']], ['개발팀', 2, ['화']], ['개발팀', 2, ['월']], ['영업팀', 1, ['월']]]
+  .map(([dept, s, m], i) => ({ id: i, dept, answers: { s, m } }));
+const gs = deptGroups(people2);
+ok('소속 묶기(띄어쓰기 무시)', gs.map((g) => `${g.label}${g.responses.length}`).join() === '개발팀3,인사팀3,영업팀1', gs.map((g) => g.label));
+const ct = crosstab({ id: 's', type: 'scale', max: 5 }, gs, people2);
+ok('소속별 평균과 가장 낮은 곳', ct.rows[1].average === 4 && ct.lowest === '개발팀' && ct.columns.length === 5, ct);
+const cm = crosstab({ id: 'm', type: 'multi', options: ['월', '화'] }, gs, people2);
+ok('소속별 비율은 답한 사람 기준', cm.rows[1].n === 2 && cm.rows[1].cells.join() === '100,50' && cm.total.n === 6 && cm.lowest === null, cm);
+const list3 = (await demoCall('admin_list', {})).surveys.find((s) => s.id === DEMO_ID);
+ok('목록의 명단 응답 수가 결과 화면과 같음', list3.matched_count === 8 && list3.response_count === 9, list3);
+
 // 전체 내보내기
 ok('시트 이름 규칙', sheetName(1, "a/b[c]:d*e?f\\g") === '1. a b c d e f g' && sheetName(12, '가'.repeat(50)).length === 31 && sheetName(3, "끝이 따옴표'") === '3. 끝이 따옴표' && sheetName(4, '') === '4.', [sheetName(1, "a/b[c]:d*e?f\\g"), sheetName(4, '')]);
 await demoCall('admin_save', { p_survey: { title: '추석 선물 / 주소 [확인]', ask_dept: false, questions: [cleanQuestion({ id: 'a', type: 'address', title: '주소', required: true })] } });
@@ -146,7 +160,7 @@ for (const s of (await demoCall('admin_list', {})).surveys) {
   all.push({ survey: one.survey, responses: one.responses });
 }
 const allSheets = buildAllSheets(all, (id) => `https://example.test/?s=${id}`);
-ok('전체 시트 구성', allSheets.length === 3 && allSheets[0].name === '설문 목록' && new Set(allSheets.map((s) => s.name)).size === 3 && allSheets[0].rows.length === 3, allSheets.map((s) => s.name));
+ok('전체 시트 구성', allSheets.length === 4 && allSheets[0].name === '설문 목록' && new Set(allSheets.map((s) => s.name)).size === 4 && allSheets[0].rows.length === 4, allSheets.map((s) => s.name));
 const demoSheet = allSheets.find((s) => s.name.includes('교육 수요'));
 ok('전체에도 응답이 모두 들어감', demoSheet.rows.length === 10 && allSheets[0].rows.some((r) => r[5].v === 9), demoSheet.rows.length);
 ok('전체 파일 이름', /^설문전체_\d{8}\.xlsx$/.test(allFileName()), allFileName());

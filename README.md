@@ -31,12 +31,19 @@
 ## 폴더
 
 - `index.html`, `js/respond.js`: 응답 화면
-- `admin.html`, `js/admin.js`: 관리 화면
+- `admin.html`, `js/admin.js`: 관리 화면의 뼈대(들어가기, 목록, 화면 이동)
+- `js/editor.js`, `js/preview.js`: 설문 만들기와 직원 화면 미리보기
+- `js/result.js`, `js/depts.js`: 결과 화면과 소속별 계산
+- `js/ui.js`: 여러 화면이 같이 쓰는 조각(버튼, 배지, 응답률 고리, 더보기 메뉴)
 - `js/model.js`: 집계와 명단 맞추기, `js/export.js`·`js/export-all.js`·`js/xlsx.js`·`js/zip.js`: 엑셀 만들기(설문 하나, 전체)
 - `js/address.js`, `js/postcode.js`: 주소 문항. 우편번호 검색은 카카오 우편번호 서비스를 씀
 - `js/report.js`, `js/report-view.js`, `js/ai.js`, `js/docx.js`: AI 보고서(자료 만들기, 화면, 서버 부르기, 워드 만들기)
 - `js/demo.js`: 연습용 가짜 저장소
 - `db/schema.sql`: 저장소 표와 함수
+
+## 고쳐서 올릴 때
+
+`index.html`과 `admin.html`에서 css와 첫 js를 부르는 주소 뒤의 `?v=날짜`를 바꿉니다. 브라우저가 예전 파일을 10분 동안 들고 있을 수 있어서입니다. 새 기능은 되도록 새 파일에 넣어 예전 파일과 섞여도 깨지지 않게 합니다.
 
 ## 점검
 

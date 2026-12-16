@@ -4,6 +4,7 @@ import { DEMO_ID } from './demo.js';
 import { h, fill, fmtDateTime } from './util.js';
 import { splitAddress, joinAddress, addressProblem, fromPostcode } from './address.js';
 import { findAddress } from './postcode.js';
+import { busy, deadlineBadge, successCheck } from './ui.js';
 import { OTHER, OTHER_PREFIX, isChoice, isEmptyAnswer, splitOther } from './model.js';
 
 const root = document.getElementById('app');
@@ -113,12 +114,10 @@ function headCard() {
   return h('header', { class: 'card head' },
     h('h1', null, survey.title),
     survey.intro ? h('p', { class: 'intro' }, survey.intro) : null,
+    survey.deadline ? h('p', { class: 'badges' }, deadlineBadge(survey), h('span', { class: 'meta' }, `${fmtDateTime(survey.deadline)}까지`)) : null,
     h('p', { class: 'meta' },
-      survey.deadline ? `마감 ${fmtDateTime(survey.deadline)}` : null,
-      survey.deadline ? ' · ' : null,
-      survey.identity === 'anonymous' ? '이름을 받지 않는 설문입니다' : '이름을 적는 설문입니다',
-      ' · ',
-      h('span', { class: 'req' }, '*'), ' 표시는 꼭 답해야 하는 문항입니다'));
+      survey.identity === 'anonymous' ? '이름을 받지 않는 설문입니다. ' : '이름을 적는 설문입니다. ',
+      h('span', { class: 'req' }, '*'), ' 표시는 꼭 답해야 하는 문항입니다.'));
 }
 
 function textField(label, value, onInput, options = {}) {
@@ -192,16 +191,23 @@ function scaleBody(q) {
     q.minLabel || q.maxLabel ? h('div', { class: 'scale-ends' }, h('span', null, q.minLabel || ''), h('span', null, q.maxLabel || '')) : null);
 }
 
+const LONG_MAX = 3000;
+
 function inputBody(q) {
   const value = form.values[q.id] || '';
   const input = q.type === 'long'
-    ? h('textarea', { rows: 4, maxLength: 3000, value, 'aria-labelledby': `t-${q.id}` })
+    ? h('textarea', { rows: 4, maxLength: LONG_MAX, value, 'aria-labelledby': `t-${q.id}` })
     : h('input', { type: q.type === 'date' ? 'date' : 'text', maxLength: 300, value, 'aria-labelledby': `t-${q.id}` });
   input.addEventListener('input', () => {
     form.values[q.id] = input.value;
     saveDraft();
   });
-  return input;
+  if (q.type !== 'long') return input;
+  const count = h('p', { class: 'counter', 'aria-hidden': 'true' });
+  const update = () => { count.textContent = `${input.value.length.toLocaleString()} / ${LONG_MAX.toLocaleString()}자`; };
+  input.addEventListener('input', update);
+  update();
+  return h('div', { class: 'long' }, input, count);
 }
 
 const needDetail = {}; // 공동주택을 골라 동과 호수가 꼭 필요한 문항
@@ -294,16 +300,53 @@ const SUBMIT_ERRORS = {
   full: '응답이 가득 차 더 받을 수 없습니다. 담당자에게 알려 주세요.',
 };
 
+// 위에 붙어 다니는 진행 막대와, 제출 버튼 위의 남은 필수 문항 안내
+function progressParts() {
+  const total = survey.questions.length;
+  const text = h('b', null);
+  const fillBar = h('i', null);
+  const bar = h('div', { class: 'progress', role: 'progressbar', 'aria-label': '답한 문항', 'aria-valuemin': '0', 'aria-valuemax': String(total) },
+    h('p', null, h('span', null, survey.title), text), h('div', { class: 'progress-track' }, fillBar));
+  const left = h('p', { class: 'left' });
+  const update = () => {
+    const answers = answersFromForm();
+    const done = survey.questions.filter((q) => !isEmptyAnswer(answers[q.id])).length;
+    const missing = survey.questions.filter((q) => q.required && isEmptyAnswer(answers[q.id]));
+    text.textContent = `${done} / ${total} 답함`;
+    fillBar.style.width = `${total ? (done / total) * 100 : 0}%`;
+    bar.setAttribute('aria-valuenow', String(done));
+    bar.setAttribute('aria-valuetext', `${total}문항 가운데 ${done}문항 답함`);
+    if (!missing.length) {
+      left.hidden = true;
+      return;
+    }
+    const jump = h('button', { type: 'button', class: 'jump' }, '바로 가기');
+    jump.addEventListener('click', () => {
+      const card = document.getElementById(`q-${missing[0].id}`);
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.querySelector('input, textarea, button').focus({ preventScroll: true });
+    });
+    left.hidden = false;
+    fill(left, `꼭 답할 문항이 ${missing.length}개 남았습니다. `, jump);
+  };
+  return { bar, left, update };
+}
+
 function renderForm(editing) {
   const submitButton = h('button', { type: 'submit', class: 'btn primary big' }, editing ? '고친 답 제출하기' : '제출하기');
   const status = h('p', { class: 'submit-status', role: 'alert', hidden: true });
+  const progress = progressParts();
   const formEl = h('form', { novalidate: true },
+    progress.bar,
     demoBanner(),
     headCard(),
     editing ? h('p', { class: 'banner' }, '전에 낸 답을 불러왔습니다. 고친 뒤 다시 제출하면 새 답으로 바뀝니다.') : null,
     identityCard(),
     survey.questions.map(questionCard),
-    h('div', { class: 'submit-bar' }, status, submitButton));
+    h('div', { class: 'submit-bar' }, status, progress.left, submitButton));
+  progress.update();
+  formEl.addEventListener('input', progress.update);
+  formEl.addEventListener('change', progress.update);
 
   // 답을 고치면 그 문항의 빨간 안내를 바로 지운다.
   formEl.addEventListener('input', (event) => {
@@ -326,8 +369,7 @@ function renderForm(editing) {
       if (cards[0]) cards[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
-    submitButton.disabled = true;
-    submitButton.textContent = '제출하는 중입니다';
+    const release = busy(submitButton, '제출하는 중');
     const result = await call('survey_submit', {
       p_id: surveyId, p_client_key: clientKey(), p_name: form.name.trim(), p_dept: form.dept.trim(), p_answers: answers,
     });
@@ -338,8 +380,7 @@ function renderForm(editing) {
       renderDone(result.submitted_at);
       return;
     }
-    submitButton.disabled = false;
-    submitButton.textContent = editing ? '고친 답 제출하기' : '제출하기';
+    release();
     if (result.error === 'required_missing' && result.question) {
       const card = showError(result.question, '꼭 답해야 하는 문항입니다.');
       if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -359,7 +400,7 @@ function renderDone(at) {
   fill(root, 
     demoBanner(),
     h('section', { class: 'card notice done' },
-      h('div', { class: 'check', 'aria-hidden': 'true' }),
+      successCheck(),
       h('h1', null, '제출했습니다'),
       h('p', null, survey.title),
       h('p', { class: 'meta' }, at ? `제출 시각 ${fmtDateTime(at)}` : null),

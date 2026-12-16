@@ -1,6 +1,8 @@
 // 연습 화면(?demo)용 가짜 저장소. 실제 저장소 함수(db/schema.sql)와 같은 이름, 같은 모양으로 답한다.
 // 자료는 이 브라우저에만 남고, 이름은 모두 지어낸 것이다.
 
+import { matchTargets } from './model.js';
+
 const KEY = 'sv:demo:v1';
 export const DEMO_ID = 'demo000001';
 
@@ -42,6 +44,13 @@ function seed() {
     ['임수아', '개발팀'], ['오준서', '마케팅팀'], ['서예린', '경영지원팀'], ['문현우', '인사팀'],
   ].map(([name, dept]) => ({ name, dept }));
   const created = new Date(now - 3 * 86400e3).toISOString();
+  // 마감된 익명 설문
+  const past = new Date(now - 20 * 86400e3).toISOString();
+  const office = [['경영지원팀', 4, '적당함'], ['경영지원팀', 5, '적당함'], ['개발팀', 3, '추움'], ['개발팀', 2, '추움'], ['개발팀', 3, '추움'], ['마케팅팀', 4, '적당함'], ['마케팅팀', 4, '더움']];
+  office.forEach(([dept, a, b], i) => {
+    const at = new Date(now - (19 * 24 - i) * 3600e3).toISOString();
+    responses.push({ id: responses.length + 1, survey_id: 'demo000002', client_key: `demo-off-${String(i).padStart(12, '0')}`, name: '', dept, answers: { a, b }, submitted_at: at, updated_at: at });
+  });
   return {
     nextResponseId: responses.length + 1,
     surveys: [{
@@ -56,6 +65,21 @@ function seed() {
       targets,
       created_at: created,
       updated_at: created,
+    }, {
+      id: 'demo000002',
+      title: '사무실 환경 만족도 조사',
+      intro: '',
+      questions: [
+        { id: 'a', type: 'scale', title: '사무실 환경에 얼마나 만족하시나요?', help: '', required: true, max: 5, minLabel: '매우 불만족', maxLabel: '매우 만족' },
+        { id: 'b', type: 'single', title: '요즘 사무실 온도는 어떤가요?', help: '', required: true, options: ['추움', '적당함', '더움'], other: false },
+      ],
+      identity: 'anonymous',
+      ask_dept: true,
+      deadline: null,
+      status: 'closed',
+      targets: [],
+      created_at: past,
+      updated_at: past,
     }],
     responses,
   };
@@ -163,6 +187,7 @@ const handlers = {
       return {
         id: s.id, title: s.title, status: s.status, open: isOpen(s), deadline: s.deadline, identity: s.identity,
         question_count: s.questions.length, target_count: s.targets.length, response_count: mine.length,
+        matched_count: matchTargets(s.targets, mine).matched,
         last_response_at: mine.reduce((max, r) => (max && max > r.updated_at ? max : r.updated_at), null),
         created_at: s.created_at, updated_at: s.updated_at,
       };

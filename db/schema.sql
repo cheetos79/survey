@@ -219,6 +219,21 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- 명단과 맞는 응답 수(2026-12-16, migration 이름 admin_list_matched_count). js/model.js 의 matchTargets 와 같은 값:
+-- 이름(띄어쓰기, 대소문자 무시)마다 명단 인원과 응답 수 가운데 작은 쪽을 더한다.
+create or replace function app.matched_count(p_targets jsonb, p_survey text) returns bigint
+language sql stable set search_path = '' as $$
+  select coalesce(sum(least(t.n, r.n)), 0)::bigint
+  from (
+    select lower(regexp_replace(x ->> 'name', '\s', '', 'g')) as name, count(*) as n
+    from jsonb_array_elements(p_targets) x group by 1
+  ) t
+  join (
+    select lower(regexp_replace(name, '\s', '', 'g')) as name, count(*) as n
+    from app.responses where survey_id = p_survey and name <> '' group by 1
+  ) r using (name)
+$$;
+
 create or replace function public.admin_list(p_pw text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -233,6 +248,7 @@ begin
       'deadline', s.deadline, 'identity', s.identity,
       'question_count', jsonb_array_length(s.questions),
       'target_count', jsonb_array_length(s.targets),
+      'matched_count', app.matched_count(s.targets, s.id),
       'response_count', (select count(*) from app.responses r where r.survey_id = s.id),
       'last_response_at', (select max(r.updated_at) from app.responses r where r.survey_id = s.id),
       'created_at', s.created_at, 'updated_at', s.updated_at) as row
