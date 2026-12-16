@@ -6,6 +6,7 @@ import {
   matchTargets, duplicateIds, summarize, percent,
 } from './model.js';
 import { buildWorkbook, fileName } from './export.js';
+import { buildAllWorkbook, allFileName } from './export-all.js';
 import { reportTab } from './report-view.js';
 
 const root = document.getElementById('app');
@@ -231,6 +232,42 @@ function viewPassword() {
 }
 
 /* ---------- 설문 목록 ---------- */
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+async function exportOne(s) {
+  if (!s.response_count) {
+    toast('아직 응답이 없어 내보낼 내용이 없습니다.');
+    return;
+  }
+  const result = await api('admin_detail', { p_id: s.id });
+  if (!result.ok) {
+    toast('불러오지 못했습니다. 잠시 뒤 다시 해 주세요.');
+    return;
+  }
+  downloadBytes(fileName(result.survey), buildWorkbook(result.survey, result.responses), XLSX);
+  toast('엑셀 파일을 만들었습니다.');
+}
+
+// 하나라도 불러오지 못하면 빠진 채로 내보내지 않고 멈춘다.
+async function exportAll(surveys, trigger) {
+  trigger.disabled = true;
+  try {
+    const items = [];
+    for (const s of surveys) {
+      const result = await api('admin_detail', { p_id: s.id });
+      if (!result.ok) {
+        toast(`"${s.title}" 설문을 불러오지 못해 멈췄습니다. 다시 해 주세요.`);
+        return;
+      }
+      items.push({ survey: result.survey, responses: result.responses });
+    }
+    downloadBytes(allFileName(), buildAllWorkbook(items, surveyLink), XLSX);
+    toast(`설문 ${items.length}개를 엑셀 파일 하나로 만들었습니다.`);
+  } finally {
+    trigger.disabled = false;
+  }
+}
+
 async function setStatus(id, status) {
   const result = await api('admin_set_status', { p_id: id, p_status: status });
   toast(result.ok ? (status === 'closed' ? '마감했습니다. 이제 답을 받지 않습니다.' : '다시 열었습니다.') : '바꾸지 못했습니다.');
@@ -265,6 +302,7 @@ function surveyRow(s) {
     h('div', { class: 'row-actions' },
       h('a', { class: 'btn primary', href: `#result-${s.id}` }, '결과 보기'),
       button('링크 복사', () => copyLink(s.id)),
+      button('엑셀 내려받기', () => exportOne(s)),
       h('a', { class: 'btn', href: `#edit-${s.id}` }, '고치기'),
       h('a', { class: 'btn', href: `#copy-${s.id}` }, '복사해 새로 만들기'),
       reopenBlocked ? null : button(s.status === 'open' ? '마감하기' : '다시 열기', () => setStatus(s.id, s.status === 'open' ? 'closed' : 'open')),
@@ -278,7 +316,9 @@ async function viewList() {
   const surveys = result.surveys || [];
   fill(root, 
     demoBanner(),
-    h('div', { class: 'page-head' }, h('h1', null, '설문 목록'), h('a', { class: 'btn primary', href: '#new' }, '새 설문 만들기')),
+    h('div', { class: 'page-head' }, h('h1', null, '설문 목록'), h('div', { class: 'head-actions' },
+      surveys.length ? button('전체 엑셀 내보내기', (event) => exportAll(surveys, event.currentTarget)) : null,
+      h('a', { class: 'btn primary', href: '#new' }, '새 설문 만들기'))),
     surveys.length
       ? h('div', { class: 'list' }, surveys.map(surveyRow))
       : h('section', { class: 'card notice' },
@@ -651,7 +691,7 @@ function renderResult(survey, responses, reload) {
       h('div', { class: 'head-actions' },
         button('새로 고침', reload),
         button('엑셀 내려받기', () => {
-          downloadBytes(fileName(survey), buildWorkbook(survey, responses), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+          downloadBytes(fileName(survey), buildWorkbook(survey, responses), XLSX);
           toast('엑셀 파일을 만들었습니다.');
         }, 'primary'),
         h('a', { class: 'btn', href: `#edit-${survey.id}` }, '고치기'),

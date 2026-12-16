@@ -6,6 +6,7 @@ import { joinAddress, splitAddress, addressText, addressProblem, fromPostcode } 
 import { buildMaterial, maskText, reportBlocks, resolveReport, unknownNumbers } from '../js/report.js';
 import { makeDocx } from '../js/docx.js';
 import { SAMPLE } from '../js/ai.js';
+import { buildAllSheets, buildAllWorkbook, allFileName, sheetName } from '../js/export-all.js';
 import { buildSheets, buildWorkbook, fileName } from '../js/export.js';
 
 let pass = 0;
@@ -135,6 +136,21 @@ ok('문서 조각', blocks.filter((b) => b.t === 'h').map((b) => `${b.no}${b.tex
 const docx = makeDocx(blocks, blocks[0].text);
 ok('워드 바이트', docx[0] === 0x50 && docx[1] === 0x4b && docx.length > 5000);
 if (process.argv[3]) writeFileSync(process.argv[3], docx);
+
+// 전체 내보내기
+ok('시트 이름 규칙', sheetName(1, "a/b[c]:d*e?f\\g") === '1. a b c d e f g' && sheetName(12, '가'.repeat(50)).length === 31 && sheetName(3, "끝이 따옴표'") === '3. 끝이 따옴표' && sheetName(4, '') === '4.', [sheetName(1, "a/b[c]:d*e?f\\g"), sheetName(4, '')]);
+await demoCall('admin_save', { p_survey: { title: '추석 선물 / 주소 [확인]', ask_dept: false, questions: [cleanQuestion({ id: 'a', type: 'address', title: '주소', required: true })] } });
+const all = [];
+for (const s of (await demoCall('admin_list', {})).surveys) {
+  const one = await demoCall('admin_detail', { p_id: s.id });
+  all.push({ survey: one.survey, responses: one.responses });
+}
+const allSheets = buildAllSheets(all, (id) => `https://example.test/?s=${id}`);
+ok('전체 시트 구성', allSheets.length === 3 && allSheets[0].name === '설문 목록' && new Set(allSheets.map((s) => s.name)).size === 3 && allSheets[0].rows.length === 3, allSheets.map((s) => s.name));
+const demoSheet = allSheets.find((s) => s.name.includes('교육 수요'));
+ok('전체에도 응답이 모두 들어감', demoSheet.rows.length === 10 && allSheets[0].rows.some((r) => r[5].v === 9), demoSheet.rows.length);
+ok('전체 파일 이름', /^설문전체_\d{8}\.xlsx$/.test(allFileName()), allFileName());
+if (process.argv[4]) writeFileSync(process.argv[4], buildAllWorkbook(all, (id) => `https://example.test/?s=${id}`));
 
 console.log(`${pass} 통과, ${failCount} 실패`);
 process.exit(failCount ? 1 : 0);

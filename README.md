@@ -32,7 +32,7 @@
 
 - `index.html`, `js/respond.js`: 응답 화면
 - `admin.html`, `js/admin.js`: 관리 화면
-- `js/model.js`: 집계와 명단 맞추기, `js/export.js`·`js/xlsx.js`·`js/zip.js`: 엑셀 만들기
+- `js/model.js`: 집계와 명단 맞추기, `js/export.js`·`js/export-all.js`·`js/xlsx.js`·`js/zip.js`: 엑셀 만들기(설문 하나, 전체)
 - `js/address.js`, `js/postcode.js`: 주소 문항. 우편번호 검색은 카카오 우편번호 서비스를 씀
 - `js/report.js`, `js/report-view.js`, `js/ai.js`, `js/docx.js`: AI 보고서(자료 만들기, 화면, 서버 부르기, 워드 만들기)
 - `js/demo.js`: 연습용 가짜 저장소
