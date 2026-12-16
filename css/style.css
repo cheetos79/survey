@@ -34,13 +34,19 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* 내용이 짧아도 로고가 화면 맨 아래에 오게 한다 */
+body { min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1 0 auto; width: 100%; }
+.site-foot { padding: 0 20px 28px; text-align: center; }
+.site-foot img { display: inline-block; vertical-align: top; }
+
 h1, h2, p, ul { margin: 0; }
 h1 { font-size: 1.5rem; line-height: 1.35; letter-spacing: -0.01em; }
 h2 { font-size: 1.0625rem; line-height: 1.45; }
 a { color: var(--brand); }
 [hidden] { display: none !important; }
 
-.wrap { max-width: 1040px; margin: 0 auto; padding: 24px 20px 96px; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 24px 20px 44px; }
 .wrap.narrow { max-width: 720px; }
 .loading { color: var(--sub); padding: 48px 0; text-align: center; }
 .offscreen { position: fixed; left: -9999px; top: 0; }
@@ -377,7 +383,7 @@ input[type="radio"], input[type="checkbox"] { width: 19px; height: 19px; margin:
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 @media (max-width: 640px) {
-  .wrap { padding: 14px 12px 80px; }
+  .wrap { padding: 14px 12px 36px; }
   .card { padding: 18px 16px; }
   h1 { font-size: 1.3125rem; }
   .field-row { grid-template-columns: 1fr; }
