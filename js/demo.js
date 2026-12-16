@@ -11,6 +11,7 @@ function sampleQuestions() {
     { id: 'q3', type: 'scale', title: '올해 사내 교육에 얼마나 만족하셨나요?', help: '', required: true, max: 5, minLabel: '매우 불만족', maxLabel: '매우 만족' },
     { id: 'q4', type: 'date', title: '가장 빨리 참석할 수 있는 날짜는 언제인가요?', help: '', required: false },
     { id: 'q5', type: 'long', title: '교육과 관련해 바라는 점을 적어 주세요.', help: '', required: false },
+    { id: 'q6', type: 'address', title: '교재를 받을 주소를 적어 주세요.', help: '', required: false },
   ];
 }
 
@@ -32,6 +33,7 @@ function seed() {
     const answers = { q1, q2, q3 };
     if (q4) answers.q4 = q4;
     if (q5) answers.q5 = q5;
+    if (i < 2) answers.q6 = `04524\n서울 중구 세종대로 110 (태평로1가)\n${i + 1}층 안내 데스크`;
     return { id: i + 1, survey_id: DEMO_ID, client_key: `demo-key-${String(i).padStart(12, '0')}`, name, dept, answers, submitted_at: at, updated_at: at };
   });
   const targets = [

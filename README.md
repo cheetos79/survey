@@ -25,6 +25,7 @@
 - `index.html`, `js/respond.js`: 응답 화면
 - `admin.html`, `js/admin.js`: 관리 화면
 - `js/model.js`: 집계와 명단 맞추기, `js/export.js`·`js/xlsx.js`: 엑셀 만들기
+- `js/address.js`, `js/postcode.js`: 주소 문항. 우편번호 검색은 카카오 우편번호 서비스를 씀
 - `js/demo.js`: 연습용 가짜 저장소
 - `db/schema.sql`: 저장소 표와 함수
 

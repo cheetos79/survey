@@ -1,5 +1,7 @@
 // 문항과 응답을 다루는 계산. 화면이 없어도 돌아가므로 Node 에서 시험할 수 있다.
 
+import { addressText } from './address.js';
+
 export const TYPES = {
   single: '하나 고르기',
   multi: '여러 개 고르기',
@@ -7,6 +9,7 @@ export const TYPES = {
   long: '긴 글',
   scale: '점수',
   date: '날짜',
+  address: '주소',
 };
 
 export const OTHER = '\u0000other'; // 화면 안에서만 쓰는 "기타" 표시
@@ -69,6 +72,7 @@ export function isEmptyAnswer(value) {
 export function answerText(q, value) {
   if (isEmptyAnswer(value)) return '';
   if (Array.isArray(value)) return value.join(', ');
+  if (q.type === 'address') return addressText(value);
   return String(value);
 }
 
@@ -154,7 +158,7 @@ export function summarize(q, responses) {
   return {
     kind: 'text',
     answered: answered.length,
-    items: answered.map((r) => ({ name: r.name, dept: r.dept, text: String(r.answers[q.id]) })),
+    items: answered.map((r) => ({ name: r.name, dept: r.dept, text: answerText(q, r.answers[q.id]) })),
   };
 }
 

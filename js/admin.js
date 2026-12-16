@@ -331,6 +331,8 @@ function questionEditor(draft, q, index, rerender) {
       labeled('점수 범위', maxSelect),
       labeled('1점의 뜻', bind(h('input', { type: 'text', value: q.minLabel, maxLength: 30, placeholder: '예: 매우 불만족' }), (v) => { q.minLabel = v; })),
       labeled('가장 높은 점수의 뜻', bind(h('input', { type: 'text', value: q.maxLabel, maxLength: 30, placeholder: '예: 매우 만족' }), (v) => { q.maxLabel = v; })));
+  } else if (q.type === 'address') {
+    detail = h('p', { class: 'meta' }, '응답자가 우편번호를 검색해 넣고 상세주소를 따로 적습니다. 엑셀에서는 우편번호, 주소, 상세주소가 세 칸으로 나뉩니다.');
   }
 
   return h('section', { class: 'card q-edit', id: `e-${q.id}` },

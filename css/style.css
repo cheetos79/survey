@@ -212,6 +212,13 @@ input[type="radio"], input[type="checkbox"] { width: 19px; height: 19px; margin:
   transform: rotate(45deg);
 }
 
+.address { display: flex; flex-direction: column; gap: 8px; }
+.address-zip { display: flex; gap: 8px; }
+.address-zip input { width: 130px; }
+.address-zip .btn { min-height: 44px; }
+.postcode { max-width: 520px; padding: 16px; }
+.postcode-box { height: min(540px, 70vh); margin-top: 12px; border: 1px solid var(--line); }
+
 /* 인사팀 화면 */
 .topbar { background: var(--brand); color: #fff; }
 .topbar-in { display: flex; align-items: center; gap: 20px; padding-top: 12px; padding-bottom: 12px; }

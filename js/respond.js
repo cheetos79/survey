@@ -2,6 +2,8 @@
 import { call, DEMO } from './api.js';
 import { DEMO_ID } from './demo.js';
 import { h, fill, fmtDateTime } from './util.js';
+import { splitAddress, joinAddress, addressProblem, fromPostcode } from './address.js';
+import { findAddress } from './postcode.js';
 import { OTHER, OTHER_PREFIX, isChoice, isEmptyAnswer, splitOther } from './model.js';
 
 const root = document.getElementById('app');
@@ -202,8 +204,49 @@ function inputBody(q) {
   return input;
 }
 
+const needDetail = {}; // 공동주택을 골라 동과 호수가 꼭 필요한 문항
+
+function addressBody(q) {
+  const parts = splitAddress(form.values[q.id]);
+  const note = h('p', { class: 'q-help', role: 'status', hidden: true });
+  const field = (key, props) => {
+    const input = h('input', { type: 'text', value: parts[key], ...props });
+    input.addEventListener('input', () => {
+      parts[key] = input.value;
+      form.values[q.id] = joinAddress(parts);
+      saveDraft();
+    });
+    return input;
+  };
+  const zip = field('zip', { maxLength: 5, inputMode: 'numeric', autocomplete: 'postal-code', placeholder: '우편번호', 'aria-label': '우편번호' });
+  const base = field('base', { maxLength: 200, autocomplete: 'address-line1', placeholder: '주소', 'aria-label': '주소' });
+  const detail = field('detail', { maxLength: 100, autocomplete: 'address-line2', placeholder: '상세주소 (동, 호수까지)', 'aria-label': '상세주소' });
+  const find = h('button', { type: 'button', class: 'btn primary' }, '주소 찾기');
+  find.addEventListener('click', async () => {
+    find.disabled = true;
+    note.hidden = true;
+    try {
+      const data = await findAddress();
+      if (data) {
+        const picked = fromPostcode(data);
+        zip.value = picked.zip;
+        base.value = picked.base;
+        detail.value = '';
+        needDetail[q.id] = data.apartment === 'Y';
+        for (const input of [zip, base, detail]) input.dispatchEvent(new Event('input', { bubbles: true }));
+        detail.focus();
+      }
+    } catch {
+      note.textContent = '주소 검색을 불러오지 못했습니다. 우편번호와 주소를 직접 적어 주세요.';
+      note.hidden = false;
+    }
+    find.disabled = false;
+  });
+  return h('div', { class: 'address', role: 'group', 'aria-labelledby': `t-${q.id}` }, h('div', { class: 'address-zip' }, zip, find), note, base, detail);
+}
+
 function questionCard(q, index) {
-  const body = isChoice(q) ? choiceBody(q) : q.type === 'scale' ? scaleBody(q) : inputBody(q);
+  const body = isChoice(q) ? choiceBody(q) : q.type === 'scale' ? scaleBody(q) : q.type === 'address' ? addressBody(q) : inputBody(q);
   return h('section', { class: 'card q', id: `q-${q.id}` },
     h('h2', { class: 'q-title', id: `t-${q.id}` },
       h('span', { class: 'q-no' }, `${index + 1}`),
@@ -237,6 +280,7 @@ function validate(answers) {
     const picked = form.values[q.id];
     const otherPicked = picked === OTHER || (Array.isArray(picked) && picked.includes(OTHER));
     if (otherPicked && !(form.others[q.id] || '').trim()) problems.push([q.id, '기타를 골랐으면 내용을 적어 주세요.']);
+    else if (q.type === 'address' && addressProblem(picked, needDetail[q.id])) problems.push([q.id, addressProblem(picked, needDetail[q.id])]);
     else if (q.required && isEmptyAnswer(answers[q.id])) problems.push([q.id, '꼭 답해야 하는 문항입니다.']);
   }
   return problems;
@@ -277,7 +321,7 @@ function renderForm(editing) {
     const problems = validate(answers);
     if (problems.length) {
       const cards = problems.map(([id, message]) => showError(id, message)).filter(Boolean);
-      status.textContent = `답하지 않은 곳이 ${problems.length}군데 있습니다.`;
+      status.textContent = `확인할 곳이 ${problems.length}군데 있습니다.`;
       status.hidden = false;
       if (cards[0]) cards[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;

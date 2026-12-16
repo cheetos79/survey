@@ -2,6 +2,7 @@
 import { makeXlsx } from './xlsx.js';
 import { answerText, isChoice, matchTargets, summarize } from './model.js';
 import { fmtDateTime } from './util.js';
+import { splitAddress } from './address.js';
 
 const HEAD = { bold: true, fill: '1F3A5F', color: 'FFFFFF', align: 'center', border: 'thin', wrap: true };
 const CELL = { border: 'thin', wrap: true };
@@ -19,6 +20,11 @@ export function buildSheets(survey, responses) {
   if (named) { head.push('이름'); widths.push(11); }
   if (survey.ask_dept) { head.push('소속'); widths.push(15); }
   questions.forEach((q, i) => {
+    if (q.type === 'address') {
+      for (const part of ['우편번호', '주소', '상세주소']) head.push(`${i + 1}. ${q.title} (${part})`);
+      widths.push(10, 44, 24);
+      return;
+    }
     head.push(`${i + 1}. ${q.title}`);
     widths.push(q.type === 'long' ? 40 : q.type === 'scale' || q.type === 'date' ? 12 : 24);
   });
@@ -29,6 +35,11 @@ export function buildSheets(survey, responses) {
     if (survey.ask_dept) row.push({ v: r.dept, s: CELL });
     for (const q of questions) {
       const value = r.answers ? r.answers[q.id] : null;
+      if (q.type === 'address') {
+        const { zip, base, detail } = splitAddress(value);
+        row.push({ v: zip, s: MID }, { v: base, s: CELL }, { v: detail, s: CELL });
+        continue;
+      }
       row.push(q.type === 'scale' && typeof value === 'number' ? { v: value, s: MID } : { v: answerText(q, value), s: CELL });
     }
     rows.push(row);

@@ -2,6 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import { demoCall, demoReset, DEMO_ID } from '../js/demo.js';
 import { parseTargets, targetsToText, matchTargets, duplicateIds, summarize, cleanQuestion, splitOther } from '../js/model.js';
+import { joinAddress, splitAddress, addressText, addressProblem, fromPostcode } from '../js/address.js';
 import { buildSheets, buildWorkbook, fileName } from '../js/export.js';
 
 let pass = 0;
@@ -17,7 +18,7 @@ function ok(name, cond, detail) {
 demoReset();
 const key = 'k'.repeat(20);
 let r = await demoCall('survey_get', { p_id: DEMO_ID });
-ok('연습 설문 열림', r.ok && r.survey.state === 'open' && r.survey.questions.length === 5, r);
+ok('연습 설문 열림', r.ok && r.survey.state === 'open' && r.survey.questions.length === 6, r);
 ok('없는 설문', (await demoCall('survey_get', { p_id: 'zzz' })).error === 'not_found');
 
 r = await demoCall('survey_submit', { p_id: DEMO_ID, p_client_key: key, p_name: '', p_dept: 'A', p_answers: {} });
@@ -77,11 +78,26 @@ ok('응답 지우기', r.ok);
 r = await demoCall('admin_delete_survey', { p_id: anonId });
 ok('설문 지우기', r.ok && (await demoCall('admin_list', {})).surveys.length === 1);
 
+// 주소
+const addr = joinAddress({ zip: '04524', base: ' 서울 중구 세종대로 110 ', detail: '3층\n안내' });
+ok('주소 저장 모양', addr === '04524\n서울 중구 세종대로 110\n3층 안내', addr);
+ok('주소 되돌리기', JSON.stringify(splitAddress(addr)) === JSON.stringify({ zip: '04524', base: '서울 중구 세종대로 110', detail: '3층 안내' }));
+ok('쓰다 만 주소 되돌리기', splitAddress('\n서울\n').base === '서울' && splitAddress('045\n\n').zip === '045');
+ok('상세주소 없는 저장본', splitAddress('04524\n서울 중구 세종대로 110').base === '서울 중구 세종대로 110');
+ok('긴 글로 받은 주소', splitAddress('서울시 중구\n세종대로 110\n3층').base === '서울시 중구 세종대로 110 3층' && splitAddress('서울 중구').zip === '');
+ok('한 줄 주소', addressText(addr) === '(04524) 서울 중구 세종대로 110, 3층 안내' && addressText('') === '');
+ok('빈 주소는 빈 답', joinAddress({ zip: '', base: ' ', detail: '' }) === '' && addressProblem('') === '');
+ok('주소 빠진 곳', addressProblem('\n서울\n') !== '' && addressProblem('04524\n\n3층') !== '' && addressProblem('0452\n서울\n') !== '' && addressProblem(addr) === '');
+ok('공동주택은 동호수 필요', addressProblem('04524\n서울\n', true) !== '' && addressProblem('04524\n서울\n', false) === '');
+ok('도로명 고름', fromPostcode({ userSelectedType: 'R', zonecode: '1', roadAddress: '가로 1', bname: '나동', buildingName: '다아파트', apartment: 'Y' }).base === '가로 1 (나동, 다아파트)');
+ok('지번 고름', fromPostcode({ userSelectedType: 'J', zonecode: '1', jibunAddress: '나동 1', bname: '나동' }).base === '나동 1');
+
 // 엑셀
 d = await demoCall('admin_detail', { p_id: DEMO_ID });
 const sheets = buildSheets(d.survey, d.responses);
 ok('시트 3장', sheets.map((s) => s.name).join() === '응답,집계,미응답자', sheets.map((s) => s.name));
-ok('응답 시트 줄 수', sheets[0].rows.length === 11 && sheets[0].rows[0].length === 9, [sheets[0].rows.length, sheets[0].rows[0].length]);
+ok('응답 시트 줄 수', sheets[0].rows.length === 11 && sheets[0].rows[0].length === 12, [sheets[0].rows.length, sheets[0].rows[0].length]);
+ok('엑셀 주소 세 칸', sheets[0].rows[0].slice(-3).map((c) => c.v.match(/\(([^)]+)\)$/)[1]).join('|') === '우편번호|주소|상세주소' && sheets[0].rows[1].slice(-3).map((c) => c.v)[0] === '04524', sheets[0].rows[0].slice(-3));
 const bytes = buildWorkbook(d.survey, d.responses);
 ok('엑셀 바이트', bytes instanceof Uint8Array && bytes.length > 2000 && bytes[0] === 0x50 && bytes[1] === 0x4b, bytes.length);
 ok('파일 이름', /^설문결과_2027년_상반기_사내_교육_수요_조사_\d{8}\.xlsx$/.test(fileName(d.survey)), fileName(d.survey));
