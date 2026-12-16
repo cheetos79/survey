@@ -1,6 +1,6 @@
 // 인사팀 화면: 설문 만들기, 링크 받기, 결과 보기, 엑셀 내려받기.
 import { call, DEMO, resetDemo } from './api.js';
-import { h, clear, fmtDateTime, toLocalInput, fromLocalInput, toast, confirmBox, copyText, downloadBytes } from './util.js';
+import { h, clear, fill, fmtDateTime, toLocalInput, fromLocalInput, toast, confirmBox, copyText, downloadBytes } from './util.js';
 import {
   TYPES, isChoice, newQuestion, cleanQuestion, answerText, parseTargets, targetsToText,
   matchTargets, duplicateIds, summarize, percent,
@@ -67,11 +67,11 @@ const badge = (text, kind) => h('span', { class: `badge ${kind || ''}` }, text);
 const button = (text, onClick, kind) => h('button', { type: 'button', class: `btn ${kind || ''}`, onclick: guard(onClick) }, text);
 
 function loading() {
-  clear(root).append(h('p', { class: 'loading' }, '불러오는 중입니다.'));
+  fill(root, h('p', { class: 'loading' }, '불러오는 중입니다.'));
 }
 
 function failBox(message) {
-  clear(root).append(h('section', { class: 'card notice' },
+  fill(root, h('section', { class: 'card notice' },
     h('h1', null, message || '불러오지 못했습니다'),
     h('p', null, '연결 상태를 확인한 뒤 다시 해 주세요.'),
     h('a', { class: 'btn', href: '#list' }, '설문 목록으로')));
@@ -152,7 +152,7 @@ function renderLogin(message) {
     status.hidden = false;
     field.input.select();
   });
-  clear(root).append(form);
+  fill(root, form);
   field.input.focus();
 }
 
@@ -192,7 +192,7 @@ function renderSetup() {
     status.textContent = result.error === 'weak_password' ? '8자 이상 72자 이하로 정해 주세요.' : (AUTH_MESSAGES[result.error] || '정하지 못했습니다. 잠시 뒤 다시 해 주세요.');
     status.hidden = false;
   });
-  clear(root).append(form);
+  fill(root, form);
   first.input.focus();
 }
 
@@ -225,7 +225,7 @@ function viewPassword() {
     status.textContent = result.error === 'bad_password' ? '지금 비밀번호가 맞지 않습니다.' : (AUTH_MESSAGES[result.error] || '바꾸지 못했습니다. 잠시 뒤 다시 해 주세요.');
     status.hidden = false;
   });
-  clear(root).append(form);
+  fill(root, form);
   old.input.focus();
 }
 
@@ -275,7 +275,7 @@ async function viewList() {
   const result = await api('admin_list');
   if (!result.ok) return failBox();
   const surveys = result.surveys || [];
-  clear(root).append(
+  fill(root, 
     demoBanner(),
     h('div', { class: 'page-head' }, h('h1', null, '설문 목록'), h('a', { class: 'btn primary', href: '#new' }, '새 설문 만들기')),
     surveys.length
@@ -319,7 +319,7 @@ function questionEditor(draft, q, index, rerender) {
   let detail = null;
   if (isChoice(q)) {
     detail = h('div', { class: 'q-detail' },
-      labeled('선택지', bind(h('textarea', { rows: Math.max(3, q.options.length + 1), value: q.options.join('\n'), placeholder: '한 줄에 하나씩 적습니다' }), (v) => { q.options = v.split(/\r?\n/); }), '한 줄에 하나씩 적습니다.'),
+      labeled('선택지', bind(h('textarea', { rows: Math.max(3, q.options.length + 1), value: q.options.join('\n'), placeholder: '찬성\n반대' }), (v) => { q.options = v.split(/\r?\n/); }), '한 줄에 하나씩 적습니다.'),
       h('label', { class: 'check' }, bind(h('input', { type: 'checkbox', checked: q.other }), (v) => { q.other = v; }), '"기타(직접 적기)" 넣기'));
   } else if (q.type === 'scale') {
     const maxSelect = h('select', null, [5, 7, 10].map((n) => h('option', { value: String(n), selected: q.max === n }, `1점부터 ${n}점`)));
@@ -463,7 +463,7 @@ function renderEditor(draft) {
     location.hash = draft.id ? `#result-${draft.id}` : '#list';
   });
 
-  clear(root).append(
+  fill(root, 
     demoBanner(),
     h('div', { class: 'page-head' }, h('h1', null, draft.id ? '설문 고치기' : '새 설문 만들기')),
     draft.responseCount ? h('p', { class: 'banner warn' }, `이미 응답 ${draft.responseCount}건이 들어와 있습니다. 문항을 지우면 그 문항의 답이 결과에서 빠지고, 선택지 글자를 바꾸면 먼저 낸 답은 "기타"로 모입니다.`) : null,
@@ -641,7 +641,7 @@ function renderResult(survey, responses, reload) {
 
   const tile = (label, value, sub) => h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, label), h('strong', null, value), sub ? h('span', { class: 'tile-sub' }, sub) : null);
 
-  clear(root).append(
+  fill(root, 
     demoBanner(),
     h('div', { class: 'page-head' },
       h('div', null, h('h1', null, survey.title), h('p', { class: 'badges' }, stateBadge(survey), named ? badge('실명') : badge('익명'), h('span', { class: 'meta' }, survey.deadline ? `마감 ${fmtDateTime(survey.deadline)}` : '마감일 없음'))),
@@ -728,7 +728,7 @@ async function start() {
     renderNav();
     const retry = h('button', { type: 'button', class: 'btn' }, '다시 불러오기');
     retry.addEventListener('click', () => location.reload());
-    clear(root).append(h('section', { class: 'card notice' }, h('h1', null, '연결하지 못했습니다'), h('p', null, '연결 상태를 확인한 뒤 다시 해 주세요.'), retry));
+    fill(root, h('section', { class: 'card notice' }, h('h1', null, '연결하지 못했습니다'), h('p', null, '연결 상태를 확인한 뒤 다시 해 주세요.'), retry));
     return;
   }
   if (state.password_set) renderLogin();

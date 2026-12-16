@@ -1,7 +1,7 @@
 // 응답 화면. 주소의 ?s=설문번호 로 설문을 열고, 답을 받아 제출한다.
 import { call, DEMO } from './api.js';
 import { DEMO_ID } from './demo.js';
-import { h, clear, fmtDateTime } from './util.js';
+import { h, fill, fmtDateTime } from './util.js';
 import { OTHER, OTHER_PREFIX, isChoice, isEmptyAnswer, splitOther } from './model.js';
 
 const root = document.getElementById('app');
@@ -100,7 +100,7 @@ function answersFromForm() {
 
 /* ---------- 화면 조각 ---------- */
 function notice(title, body, extra) {
-  clear(root).append(h('section', { class: 'card notice' }, h('h1', null, title), body ? h('p', null, body) : null, extra));
+  fill(root, h('section', { class: 'card notice' }, h('h1', null, title), body ? h('p', null, body) : null, extra));
 }
 
 function demoBanner() {
@@ -305,14 +305,14 @@ function renderForm(editing) {
     status.hidden = false;
   });
 
-  clear(root).append(formEl);
+  fill(root, formEl);
   window.scrollTo(0, 0);
 }
 
 function renderDone(at) {
   const edit = h('button', { type: 'button', class: 'btn' }, '답 고치기');
   edit.addEventListener('click', () => renderForm(true));
-  clear(root).append(
+  fill(root, 
     demoBanner(),
     h('section', { class: 'card notice done' },
       h('div', { class: 'check', 'aria-hidden': 'true' }),

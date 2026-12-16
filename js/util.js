@@ -28,6 +28,11 @@ export function clear(el) {
   return el;
 }
 
+// 안을 비우고 새로 채운다. DOM 의 append 와 달리 null 은 건너뛴다.
+export function fill(el, ...kids) {
+  return append(clear(el), kids);
+}
+
 const pad = (n) => String(n).padStart(2, '0');
 
 // 2026-12-20 18:00
