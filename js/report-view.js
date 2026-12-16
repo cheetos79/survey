@@ -102,7 +102,7 @@ export function reportTab(survey, responses, { api, getPw }) {
         if (!clock.isConnected || !running) clearInterval(timer);
         else clock.textContent = `${Math.round((Date.now() - started) / 1000)}초`;
       }, 1000);
-      return h('section', { class: 'card notice' }, h('h2', null, 'AI가 분석하고 있습니다'), h('p', null, '보통 1~2분 걸립니다. 끝날 때까지 이 창을 닫지 마세요. 지난 시간 ', clock));
+      return h('section', { class: 'card notice' }, h('h2', null, 'AI가 분석하고 있습니다'), h('p', null, '보통 1분 안에 끝납니다. 끝날 때까지 이 창을 닫지 마세요. 지난 시간 ', clock));
     }
     if (!responses.length) return h('section', { class: 'card notice' }, h('h2', null, '아직 응답이 없습니다'), h('p', null, '응답이 들어오면 AI 보고서를 만들 수 있습니다.'));
     if (!material.usable) return h('section', { class: 'card notice' }, h('h2', null, 'AI로 분석할 내용이 없습니다'), h('p', null, '주소만 받는 설문은 개인정보라서 AI에게 보내지 않습니다. 결과는 엑셀로 내려받아 쓰세요.'));
